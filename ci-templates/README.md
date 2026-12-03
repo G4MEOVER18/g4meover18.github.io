@@ -7,6 +7,8 @@ Wiederverwendbare GitHub-Actions-Workflows fuer das G4MEOVER-Repo-Oekosystem.
 | `python-lint.yml` | Python-Tools | Ruff-Lint (als Annotationen, nicht-blockierend) + Syntax-Check |
 | `platformio-build.yml` | ESP32/STM32 mit `platformio.ini` | `pio run`, laedt `firmware.bin`/`.elf` als Artefakt hoch |
 | `flipper-fap.yml` | Flipper-Apps mit `application.fam` | `ufbt`-Build, laedt `.fap` als Artefakt hoch |
+| `pages-deploy.yml` | Statische Seiten | Deployt den Repo-Root auf GitHub Pages |
+| `release-esp32.yml` | ESP32-Firmware (Tag `v*`) | `esptool merge_bin`, `manifest.json`, Changelog, Release-Assets |
 
 ## Ausrollen
 ```bash
