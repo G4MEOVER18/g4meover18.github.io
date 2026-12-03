@@ -1,0 +1,68 @@
+# Tag-basiertes Release fuer ESP32-Firmware (Tag v*): baut, fuehrt Images zusammen,
+# erzeugt manifest.json (ESP Web Tools) und veroeffentlicht beides samt Changelog.
+name: Release (ESP32)
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Werkzeuge installieren
+        run: pip install --upgrade platformio esptool
+      - name: Secret-/Config-Header aus Beispiel erzeugen
+        run: |
+          shopt -s nullglob globstar
+          for ex in **/*.example **/*.example.*; do
+            case "$ex" in
+              *.example)   tgt="${ex%.example}" ;;
+              *.example.*) tgt="${ex/.example./.}" ;;
+            esac
+            [ -f "$tgt" ] || cp "$ex" "$tgt"
+          done
+      - name: Bauen
+        run: pio run
+      - name: Images zusammenfuehren + Manifest erzeugen
+        env:
+          CHIP: esp32   # esp32 | esp32s3 | esp32c3 ... (passend zum Zielboard)
+        run: |
+          set -e
+          B=$(ls -d .pio/build/*/ | head -1)
+          case "$CHIP" in
+            esp32) BOOT=0x1000 ;;
+            esp32c3|esp32s3) BOOT=0x0 ;;
+            *) BOOT=0x0 ;;
+          esac
+          esptool.py --chip "$CHIP" merge_bin -o firmware.bin \
+            --flash_mode dio --flash_size 4MB \
+            "$BOOT" "$B/bootloader.bin" 0x8000 "$B/partitions.bin" 0x10000 "$B/firmware.bin"
+          NAME="${GITHUB_REPOSITORY#*/}"
+          case "$CHIP" in esp32) FAM=ESP32 ;; esp32s3) FAM=ESP32-S3 ;; esp32c3) FAM=ESP32-C3 ;; *) FAM=ESP32 ;; esac
+          cat > manifest.json <<EOF
+          {
+            "name": "$NAME",
+            "version": "${GITHUB_REF_NAME}",
+            "new_install_prompt_erase": true,
+            "builds": [
+              { "chipFamily": "$FAM", "parts": [ { "path": "firmware.bin", "offset": 0 } ] }
+            ]
+          }
+          EOF
+          sed -i 's/^          //' manifest.json
+      - name: Changelog erzeugen
+        run: |
+          prev=$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+          range=${prev:+$prev..}${GITHUB_REF_NAME}
+          { echo "## Änderungen"; git log "$range" --pretty='- %s (%h)'; } > CHANGELOG.md
+      - name: Release veroeffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" firmware.bin manifest.json --title "$GITHUB_REF_NAME" --notes-file CHANGELOG.md

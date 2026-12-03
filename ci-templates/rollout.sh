@@ -29,5 +29,9 @@ echo "== Python-Lint =="
 for r in $PYTHON;     do push "$r" python-lint.yml      python-lint.yml;      done
 echo "== PlatformIO-Build =="
 for r in $PLATFORMIO; do push "$r" platformio-build.yml platformio-build.yml; done
+# Optional (nur nach Einzelfreigabe pro Repo): Release/Pages-Vorlagen
+#   push "<repo>" release-esp32.yml release.yml
+#   push "<repo>" pages-deploy.yml  pages-deploy.yml
+
 echo "== Flipper-FAP =="
 for r in $FLIPPER;    do push "$r" flipper-fap.yml       flipper-fap.yml;      done
